@@ -1,11 +1,42 @@
-import Foundation
+import AppKit
+import OSLog
 import Yams
 
+/// When a clicked link shows the menu instead of going straight to `default_browser`.
+enum MenuTrigger: String {
+    case always, command, option, shift, control
+
+    init?(config value: String) {
+        switch value.trimmingCharacters(in: .whitespaces).lowercased() {
+        case "always": self = .always
+        case "command", "cmd", "⌘": self = .command
+        case "option", "opt", "alt", "⌥": self = .option
+        case "shift", "⇧": self = .shift
+        case "control", "ctrl", "⌃": self = .control
+        default: return nil
+        }
+    }
+
+    func isSatisfied(by flags: NSEvent.ModifierFlags) -> Bool {
+        switch self {
+        case .always: return true
+        case .command: return flags.contains(.command)
+        case .option: return flags.contains(.option)
+        case .shift: return flags.contains(.shift)
+        case .control: return flags.contains(.control)
+        }
+    }
+}
+
 struct Settings: Decodable {
+    var showMenu = MenuTrigger.always
+    var defaultBrowser: String?
     var showURL = true
     var menuBarIcon = true
 
     enum CodingKeys: String, CodingKey {
+        case showMenu = "show_menu"
+        case defaultBrowser = "default_browser"
         case showURL = "show_url"
         case menuBarIcon = "menu_bar_icon"
     }
@@ -14,6 +45,16 @@ struct Settings: Decodable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        if let raw = try c.decodeIfPresent(String.self, forKey: .showMenu) {
+            guard let trigger = MenuTrigger(config: raw) else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .showMenu, in: c,
+                    debugDescription: "must be always, command, option, shift or control (got '\(raw)')")
+            }
+            showMenu = trigger
+        }
+        defaultBrowser = try c.decodeIfPresent(String.self, forKey: .defaultBrowser)
+            .flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
         showURL = try c.decodeIfPresent(Bool.self, forKey: .showURL) ?? true
         menuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .menuBarIcon) ?? true
     }
@@ -89,7 +130,7 @@ enum ConfigStore {
     }
 
     private static let topKeys: Set<String> = ["settings", "browsers"]
-    private static let settingKeys: Set<String> = ["show_url", "menu_bar_icon"]
+    private static let settingKeys: Set<String> = ["show_menu", "default_browser", "show_url", "menu_bar_icon"]
     private static let entryKeys: Set<String> = ["name", "app", "profile", "args", "key"]
 
     private static func lint(_ text: String) -> [String] {
@@ -137,6 +178,11 @@ enum ConfigStore {
     }
 }
 
+private let systemLog = Logger(subsystem: "dev.micro.BrowserPicker", category: "app")
+
+/// Writes to stderr and to the unified log:
+/// `log stream --predicate 'subsystem == "dev.micro.BrowserPicker"'`
 func log(_ message: String) {
     FileHandle.standardError.write(Data("[browser-picker] \(message)\n".utf8))
+    systemLog.notice("\(message, privacy: .public)")
 }

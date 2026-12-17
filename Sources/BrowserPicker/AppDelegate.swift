@@ -29,13 +29,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Links clicked anywhere, once Browser Picker is the default browser.
     func application(_ application: NSApplication, open urls: [URL]) {
-        picker.enqueue(urls)
+        // Read the modifier keys first thing, while ⌘ from a ⌘-click is most likely still down.
+        picker.handleClicked(urls, modifiers: NSEvent.modifierFlags)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        // With the menu bar icon hidden, opening the app again opens the config.
-        if statusItem == nil { editConfig() }
+        log("reopen (menu bar icon \(statusItem == nil ? "hidden" : "shown"))")
+        // With the menu bar icon hidden, opening the app again (Spotlight, Finder)
+        // shows its menu at the pointer instead.
+        if statusItem == nil {
+            DispatchQueue.main.async { [weak self] in self?.popUpStatusMenu() }
+        }
         return false
+    }
+
+    private func popUpStatusMenu() {
+        if #available(macOS 14, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
+        log("showing app menu at \(NSEvent.mouseLocation), active=\(NSApp.isActive)")
+        let picked = buildStatusMenu().popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        log("app menu closed, picked=\(picked)")
+        if !picked { NSApp.hide(nil) }
     }
 
     // MARK: - Menu bar
@@ -118,6 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let res = Resolver.resolve(config)
             var lines = res.browsers.map { "\($0.key.map { "[\($0)] " } ?? "")\($0.title)" }
             if lines.isEmpty { lines = ["No browsers configured."] }
+            lines = ["Menu \(menuBehavior(config, res)).", ""] + lines
             let warnings = lint + res.warnings
             if !warnings.isEmpty { lines += ["", "Warnings:"] + warnings.map { "• \($0)" } }
             alert(warnings.isEmpty ? "Config OK" : "Config loaded with warnings", lines.joined(separator: "\n"))

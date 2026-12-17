@@ -14,10 +14,39 @@ final class Picker: NSObject {
     private var launched = false
     private var iconCache: [String: NSImage] = [:]
 
+    /// Links clicked in other apps. `modifiers` are the keys held when the link arrived:
+    /// unless they satisfy `show_menu`, the link goes straight to `default_browser`.
+    func handleClicked(_ urls: [URL], modifiers: NSEvent.ModifierFlags) {
+        guard !urls.isEmpty else { return }
+        let held = describe(modifiers)
+        if let (config, res) = try? loadConfig(),
+           !config.settings.showMenu.isSatisfied(by: modifiers),
+           let target = res.defaultBrowser {
+            log("link \(urls.map(\.absoluteString)) keys=[\(held)] show_menu=\(config.settings.showMenu.rawValue) → \(target.title)")
+            Launcher.open(urls, with: target)
+            return
+        }
+        log("link \(urls.map(\.absoluteString)) keys=[\(held)] → menu")
+        enqueue(urls)
+    }
+
+    private func describe(_ flags: NSEvent.ModifierFlags) -> String {
+        [(NSEvent.ModifierFlags.command, "⌘"), (.option, "⌥"), (.shift, "⇧"), (.control, "⌃")]
+            .filter { flags.contains($0.0) }.map(\.1).joined()
+    }
+
+    /// Always shows the menu (Services, clipboard, command line).
     func enqueue(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
         pending += urls
         DispatchQueue.main.async { [weak self] in self?.showNext() }
+    }
+
+    private func loadConfig() throws -> (Config, Resolution) {
+        try ConfigStore.ensureExists()
+        let (config, _) = try ConfigStore.load()
+        onConfigLoaded(config)
+        return (config, Resolver.resolve(config))
     }
 
     private func showNext() {
@@ -33,7 +62,7 @@ final class Picker: NSObject {
 
         isShowing = false
         // Cancelled or copied: give focus back to the app the link came from.
-        if !launched { NSApp.hide(nil) }
+        if !launched { log("menu closed without opening a browser"); NSApp.hide(nil) }
         if !pending.isEmpty {
             DispatchQueue.main.async { [weak self] in self?.showNext() }
         }
@@ -44,10 +73,8 @@ final class Picker: NSObject {
         menu.autoenablesItems = false
 
         do {
-            try ConfigStore.ensureExists()
-            let (config, _) = try ConfigStore.load()
-            onConfigLoaded(config)
-            choices = Resolver.resolve(config).browsers
+            let (config, res) = try loadConfig()
+            choices = res.browsers
 
             if config.settings.showURL {
                 menu.addItem(header(summary(of: current)))
@@ -84,6 +111,7 @@ final class Picker: NSObject {
 
     @objc private func pick(_ sender: NSMenuItem) {
         guard choices.indices.contains(sender.tag) else { return }
+        log("picked \(choices[sender.tag].title)")
         launched = true
         Launcher.open(current, with: choices[sender.tag])
     }

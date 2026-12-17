@@ -20,6 +20,7 @@ specific Chrome profile.
 | How | Setup |
 |---|---|
 | **Click any link** (Slack, Mail, Notes, terminal, …) | Menu bar globe → *Set as Default Browser* |
+| **⌘-click a link**, while plain clicks go straight to your usual browser | Also set `show_menu: command` and `default_browser` (see Config) |
 | **Right-click selected link/text → Services → Open in Browser Picker** | Works after install. If it is missing, enable it in System Settings → Keyboard → Keyboard Shortcuts → Services → Text. |
 | **Link on the clipboard** | Menu bar globe → *Open Link from Clipboard* |
 
@@ -47,8 +48,10 @@ every time the menu opens, so changes apply to the next link with no restart.
 
 ```yaml
 settings:
-  show_url: true          # link at the top of the menu
-  menu_bar_icon: true     # globe in the menu bar (if false, open the app again to edit the config)
+  show_menu: command                 # menu only on ⌘-click (default: always)
+  default_browser: com.google.Chrome # where plain clicks go: a row name or an app
+  show_url: true                     # link at the top of the menu
+  menu_bar_icon: false               # hide the globe; open the app again to get its menu
 
 browsers:
   - name: Safari
@@ -71,7 +74,14 @@ browsers:
     args: ["--private-window", "{url}"]
 ```
 
-| Key | |
+| Setting | |
+|---|---|
+| `show_menu` | `always` (default), or `command` / `option` / `shift` / `control`: the menu only appears when that key is held as the link arrives, e.g. ⌘-click. Other links open in `default_browser` without a menu. Services and *Open Link from Clipboard* always show the menu. |
+| `default_browser` | A row's `name` (`Chrome · Work`) or an app (`com.google.Chrome`, `Safari`). An app opens the link the normal way, e.g. Chrome's last-used profile. Default: the first row. |
+| `show_url` | Show the link at the top of the menu. Default `true`. |
+| `menu_bar_icon` | Show the globe in the menu bar. Default `true`. When `false`, open Browser Picker again (Spotlight, Finder) to get its menu at the pointer. |
+
+| Browser entry key | |
 |---|---|
 | `name` | Menu label. Default: app name (+ profile name). |
 | `app` | **Required.** Bundle id, app name or path to the `.app`. |

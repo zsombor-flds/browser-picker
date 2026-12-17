@@ -15,6 +15,8 @@ struct ResolvedBrowser {
 struct Resolution {
     var browsers: [ResolvedBrowser] = []
     var warnings: [String] = []
+    /// Where links go when the menu is not shown (see `show_menu`).
+    var defaultBrowser: ResolvedBrowser?
 }
 
 enum Resolver {
@@ -81,7 +83,25 @@ enum Resolver {
         }
 
         assignKeys(&out)
+        out.defaultBrowser = resolveDefault(config.settings.defaultBrowser, in: &out)
         return out
+    }
+
+    /// `default_browser` is a row name ("Chrome · Work") or an app (com.google.Chrome);
+    /// unset means the first row.
+    private static func resolveDefault(_ spec: String?, in res: inout Resolution) -> ResolvedBrowser? {
+        guard let spec else { return res.browsers.first }
+        if let row = res.browsers.first(where: { $0.title.caseInsensitiveCompare(spec) == .orderedSame }) {
+            return row
+        }
+        if let appURL = findApp(spec), Bundle(url: appURL)?.bundleIdentifier != Bundle.main.bundleIdentifier {
+            return ResolvedBrowser(
+                title: appURL.deletingPathExtension().lastPathComponent, appURL: appURL,
+                bundleID: Bundle(url: appURL)?.bundleIdentifier, arguments: [], key: nil, picture: nil)
+        }
+        let fallback = res.browsers.first?.title ?? "none"
+        res.warnings.append("default_browser '\(spec)' matches no row or app; using '\(fallback)'")
+        return res.browsers.first
     }
 
     /// Entries without an explicit `key` get 1–9 in order, skipping keys already taken.

@@ -13,12 +13,21 @@ MainActor.assumeIsolated {
     withExtendedLifetime(delegate) { app.run() }
 }
 
+/// One-line summary of `show_menu` / `default_browser`, for --check and Check Config.
+func menuBehavior(_ config: Config, _ res: Resolution) -> String {
+    let trigger = config.settings.showMenu
+    guard trigger != .always else { return "shown for every link" }
+    let symbol = ["command": "⌘", "option": "⌥", "shift": "⇧", "control": "⌃"][trigger.rawValue] ?? ""
+    return "shown when \(symbol) \(trigger.rawValue) is held while clicking; other links → \(res.defaultBrowser?.title ?? "none")"
+}
+
 func checkFromCommandLine() -> Int32 {
     do {
         try ConfigStore.ensureExists()
         let (config, lint) = try ConfigStore.load()
         let res = Resolver.resolve(config)
-        print("Config: \(ConfigStore.fileURL.path)\n")
+        print("Config: \(ConfigStore.fileURL.path)")
+        print("Menu:   \(menuBehavior(config, res))\n")
         let width = res.browsers.map(\.title.count).max() ?? 0
         for b in res.browsers {
             let key = b.key.map { "[\($0)]" } ?? "   "

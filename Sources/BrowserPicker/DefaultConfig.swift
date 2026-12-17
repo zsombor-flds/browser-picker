@@ -70,8 +70,14 @@ enum DefaultConfig {
     # Check this file: menu bar globe icon → Check Config
 
     settings:
+      # When a clicked link shows the menu:
+      #   always                               every link
+      #   command / option / shift / control   only while that key is held (e.g. ⌘-click);
+      #                                        other links open in default_browser
+      show_menu: always
+      # default_browser: com.google.Chrome  # a row name ("Chrome · Work") or an app; default: first row
       show_url: true        # show the link at the top of the menu
-      menu_bar_icon: true   # show the globe icon in the menu bar
+      menu_bar_icon: true   # globe in the menu bar; when hidden, open the app again to get its menu
 
     browsers:
 
