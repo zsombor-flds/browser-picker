@@ -2,6 +2,9 @@
 # Builds "build/Browser Picker.app".
 #   ./build.sh           build only
 #   ./build.sh install   build, copy to ~/Applications, register URL handler + Services, launch
+# Environment:
+#   UNIVERSAL=1      arm64 + x86_64 binary (needs a working Xcode, as on CI)
+#   VERSION=1.2.0    sets CFBundleShortVersionString
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -14,14 +17,22 @@ if ! xcrun --find swiftc >/dev/null 2>&1; then
   export DEVELOPER_DIR=/Library/Developer/CommandLineTools
 fi
 
-swift build -c release --product "$EXEC"
-BIN="$(swift build -c release --show-bin-path)/$EXEC"
+BUILD_ARGS=(-c release)
+if [[ "${UNIVERSAL:-}" == "1" ]]; then
+  BUILD_ARGS+=(--arch arm64 --arch x86_64)
+fi
+
+swift build "${BUILD_ARGS[@]}" --product "$EXEC"
+BIN="$(swift build "${BUILD_ARGS[@]}" --show-bin-path)/$EXEC"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/$EXEC"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+if [[ -n "${VERSION:-}" ]]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
+fi
 codesign --force --sign - "$APP" >/dev/null
 echo "Built $APP"
 

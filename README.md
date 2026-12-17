@@ -1,5 +1,7 @@
 # Browser Picker
 
+[![Build](https://github.com/zsombor-flds/browser-picker/actions/workflows/build.yml/badge.svg)](https://github.com/zsombor-flds/browser-picker/actions/workflows/build.yml)
+
 A small native macOS menu bar app. When you open a link, a menu appears at the
 mouse pointer and you choose where the link opens: Safari, Firefox, or a
 specific Chrome profile.
@@ -26,6 +28,22 @@ specific Chrome profile.
 
 In the menu: click a row, use ↑/↓ + Return, or press the row's key (`1`–`9` by default).
 Esc cancels and returns focus to the app you came from.
+
+## Download
+
+Every push to `main` builds a universal (Apple Silicon + Intel) app: open the latest
+[Build run](https://github.com/zsombor-flds/browser-picker/actions/workflows/build.yml) and download
+the `BrowserPicker` artifact. Tags `v*` also publish it on the
+[Releases](https://github.com/zsombor-flds/browser-picker/releases) page.
+
+The app is not notarized, so macOS blocks it on first open. Unzip, move it to
+`~/Applications`, then either run
+
+```sh
+xattr -dr com.apple.quarantine ~/Applications/"Browser Picker.app"
+```
+
+or try to open it once and allow it in System Settings → Privacy & Security → *Open Anyway*.
 
 ## Build and install
 

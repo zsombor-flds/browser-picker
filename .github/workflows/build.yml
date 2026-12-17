@@ -1,0 +1,55 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    permissions:
+      contents: write # create a release on v* tags
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache@v6
+        with:
+          path: .build
+          key: spm-${{ runner.os }}-${{ hashFiles('Package.resolved') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Build universal app
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export VERSION="${GITHUB_REF_NAME#v}"; fi
+          swift --version
+          UNIVERSAL=1 ./build.sh
+
+      - name: Verify bundle
+        run: |
+          APP="build/Browser Picker.app"
+          lipo -info "$APP/Contents/MacOS/BrowserPicker"
+          codesign --verify --verbose=1 "$APP"
+          plutil -lint "$APP/Contents/Info.plist"
+          # Generates a starter config from the runner's browsers and checks it.
+          BROWSER_PICKER_CONFIG="$RUNNER_TEMP/config.yaml" "$APP/Contents/MacOS/BrowserPicker" --check
+
+      - name: Zip
+        run: ditto -c -k --keepParent "build/Browser Picker.app" BrowserPicker.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: BrowserPicker
+          path: BrowserPicker.zip
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" BrowserPicker.zip --generate-notes
